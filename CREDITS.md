@@ -1,8 +1,8 @@
 # Credits
 
 The music is composed and rendered by Mickaël Rémond with Traceline
-Ambient. Most of what is heard is synthesised by the engine. Some of it is
-played on recordings made by others.
+Ambient. Most of what is heard is synthesised by the engine. Some pieces
+are rendered with instrument samples made by others.
 
 ## Recorded piano and drums
 

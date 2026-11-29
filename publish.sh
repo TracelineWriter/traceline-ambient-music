@@ -1,0 +1,84 @@
+#!/bin/sh
+# Builds the page that plays the music, with the audio it plays, and
+# publishes it.
+#
+#   ./publish.sh          builds it in site/, to be tried there
+#   ./publish.sh --push   builds it and publishes it
+#
+# It reads the files of the release from audio/, where they are made (see
+# releases/DATE/release.md), and the page from docs/index.html.
+#
+# Why the page has its own copy of the audio: the browsers built on WebKit,
+# Safari among them, refuse a sound that reaches them through a redirect to
+# another site, which is how a release serves its files. Served beside the
+# page, there is none.
+#
+# Why the album is cut: a file served this way may not pass 100 MB, and the
+# album is twice that. It is cut every two minutes, without loss and to the
+# sample, and the page joins the pieces again as it plays. docs/index.html
+# says how long a piece is and how many samples the album has: this script
+# refuses to build if the album no longer matches.
+#
+# The published site is one commit on the gh-pages branch, replaced each
+# time, so that the repository does not keep every version of the audio.
+set -eu
+
+here=$(cd "$(dirname "$0")" && pwd)
+audio=$here/audio
+site=$here/site
+page=$here/docs/index.html
+pieces="Attic Chapel Cloister Lantern Mirage Shore Tide"
+
+said() { sed -n "s/.*const $1 = \([0-9]*\);.*/\1/p" "$page"; }
+frames=$(said SEGMENT_FRAMES)
+whole=$(said ALBUM_FRAMES)
+
+rm -rf "$site"
+mkdir -p "$site/audio"
+cp "$page" "$site/index.html"
+# Nothing here is to be processed: the files are served as they are.
+touch "$site/.nojekyll"
+
+for piece in $pieces; do
+    cp "$audio/$piece.flac" "$site/audio/$piece.flac"
+done
+
+# Cuts one render of the album into pieces of $frames samples.
+cut() {
+    from=$audio/$1.flac
+    to=$site/audio/$2
+    total=$(metaflac --show-total-samples "$from")
+    if [ "$total" != "$whole" ]; then
+        echo "$1.flac has $total samples and the page says $whole: set ALBUM_FRAMES in docs/index.html" >&2
+        exit 1
+    fi
+    mkdir -p "$to"
+    at=0
+    index=0
+    while [ "$at" -lt "$total" ]; do
+        end=$((at + frames))
+        [ "$end" -gt "$total" ] && end=$total
+        flac --silent --best -f --skip="$at" --until="$end" \
+            -o "$to/$(printf '%03d' "$index").flac" "$from"
+        at=$end
+        index=$((index + 1))
+    done
+    echo "$1: $index pieces"
+}
+cut Nebula nebula
+cut Nebula-binaural nebula-binaural
+
+du -sh "$site" | sed 's/\t.*/ in site\//'
+
+[ "${1:-}" = "--push" ] || exit 0
+
+# One commit holding the site and nothing else, with no parent.
+cd "$here"
+index=$(mktemp)
+rm -f "$index"
+GIT_INDEX_FILE=$index GIT_WORK_TREE=$site git add -A .
+tree=$(GIT_INDEX_FILE=$index git write-tree)
+rm -f "$index"
+commit=$(git commit-tree "$tree" -m "The page and the audio it plays, from $(git rev-parse --short HEAD)")
+git push --force origin "$commit:refs/heads/gh-pages"
+echo "published"

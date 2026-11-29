@@ -13,7 +13,8 @@ version was made, so that it can be made again.
 
 In the browser, with nothing to download:
 **<https://tracelinewriter.github.io/traceline-ambient-music/>**. The page
-plays the files of the latest release, and is `docs/index.html` here.
+is `docs/index.html` here, and `publish.sh` builds and publishes it with
+its own copy of the audio: the top of that script says why.
 
 To keep the files, take the latest
 [release](https://github.com/TracelineWriter/traceline-ambient-music/releases/latest).
@@ -50,5 +51,5 @@ any purpose, as long as you give credit:
 
 > Music by Mickaël Rémond, made with Traceline Ambient, CC BY 4.0.
 
-Some pieces are played in part on recordings made by others, who are owed
-their own credit. They are named in [`CREDITS.md`](CREDITS.md).
+Some pieces are rendered with instrument samples made by others, who are
+owed their own credit. They are named in [`CREDITS.md`](CREDITS.md).
