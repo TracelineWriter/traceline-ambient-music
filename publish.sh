@@ -36,6 +36,7 @@ whole=$(said ALBUM_FRAMES)
 rm -rf "$site"
 mkdir -p "$site/audio"
 cp "$page" "$site/index.html"
+cp "$here/docs/favicon.png" "$here/docs/apple-touch-icon.png" "$site/"
 # Nothing here is to be processed: the files are served as they are.
 touch "$site/.nojekyll"
 
