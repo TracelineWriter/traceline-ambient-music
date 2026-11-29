@@ -11,7 +11,11 @@ version was made, so that it can be made again.
 
 ## Listening
 
-Take the latest
+In the browser, with nothing to download:
+**<https://tracelinewriter.github.io/traceline-ambient-music/>**. The page
+plays the files of the latest release, and is `docs/index.html` here.
+
+To keep the files, take the latest
 [release](https://github.com/TracelineWriter/traceline-ambient-music/releases/latest).
 
 | File | Is |
