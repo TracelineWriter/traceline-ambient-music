@@ -1,8 +1,8 @@
 # Traceline Ambient: the music
 
 Music made with [Traceline Ambient](https://github.com/TracelineWriter/traceline-ambient),
-a tool for making ambient and lofi music in plain text: two albums, *Nebula*
-and *Solstice*, and the pieces that ship with the engine.
+a tool for making ambient and lofi music in plain text: an album, *Nebula*,
+a mini album, *Solstice*, and the pieces that ship with the engine.
 
 The audio is not in this repository. Each version is published as a
 [release](https://github.com/TracelineWriter/traceline-ambient-music/releases),
@@ -23,7 +23,7 @@ To keep the files, take the latest
 | --- | --- |
 | `Nebula.flac` | the album as one piece of music, about thirty-two minutes, for loudspeakers |
 | `Nebula-binaural.flac` | the same, placed around the head: for headphones only |
-| `Solstice.flac` | the second album as one piece of music, about eighteen minutes, for loudspeakers |
+| `Solstice.flac` | a mini album as one piece of music, about eighteen minutes, for loudspeakers |
 | `Solstice-binaural.flac` | the same, placed around the head: for headphones only |
 | `Attic.flac`, `Chapel.flac`, `Cloister.flac`, `Lantern.flac`, `Mirage.flac`, `Shore.flac`, `Tide.flac` | the other pieces, each on its own |
 
