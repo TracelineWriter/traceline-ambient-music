@@ -216,19 +216,19 @@
     <a href="https://github.com/TracelineWriter/traceline-ambient">Music written as text</a>
   </div>
 
-  <section class="album" aria-labelledby="album-title">
+  <section class="album" data-album="nebula" aria-labelledby="nebula-title">
     <div class="cover live" style="--h: 262; --h2: 205; --h3: 338" aria-hidden="true">
       <span class="label">An album</span>
       <span class="word">Nebula</span>
     </div>
     <div>
       <p class="eyebrow">Album · 32 minutes · one piece of music</p>
-      <h1 id="album-title">Nebula</h1>
+      <h1 id="nebula-title">Nebula</h1>
       <p class="say">Eight parts that follow one another without a seam: a first theme,
       its answer, a clearing, a dance, a horizon, and the way back. Not recorded:
       rendered by an engine from a few pages of plain text.</p>
       <div class="actions">
-        <button class="go" id="album-go" type="button">
+        <button class="go" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg>
           <span>Listen</span>
         </button>
@@ -245,7 +245,7 @@
       </div>
       <p class="meta">
         <span>FLAC · 48 kHz · 16 bits</span>
-        <a id="album-get" href="https://github.com/TracelineWriter/traceline-ambient-music/releases/latest/download/Nebula.flac">Download</a>
+        <a class="get" href="https://github.com/TracelineWriter/traceline-ambient-music/releases/latest/download/Nebula.flac">Download</a>
         <a href="https://github.com/TracelineWriter/traceline-ambient/blob/daf103fb0515f81ce0f5ad12f5174962b5c60777/crates/ambient/playlists/nebula.txt">Read it as text</a>
       </p>
     </div>
@@ -360,19 +360,28 @@
   const PLAY = "M7 4.5v15l13-7.5z";
   const PAUSE = "M6.5 5h4v14h-4zM13.5 5h4v14h-4z";
 
-  // The album is too heavy to be served as one file. It is cut into pieces
+  // An album is too heavy to be served as one file. It is cut into pieces
   // of this many samples, the last one shorter, and joined again here.
   const RATE = 48000;
   const SEGMENT_FRAMES = 5760000;
-  const ALBUM_FRAMES = 93940363;
   const SEGMENT = SEGMENT_FRAMES / RATE;
 
-  // One piece of music in two renders: the same notes, placed for
-  // loudspeakers or around the head.
-  const ALBUM = {
-    name: "Nebula", seconds: ALBUM_FRAMES / RATE, hues: [262, 205, 338],
-    folders: { speakers: "nebula", headphones: "nebula-binaural" },
-  };
+  // The albums, one to a line: publish.sh reads these lines. An album is
+  // one piece of music, « frames » samples long. Its name is that of its
+  // file, Nebula.flac, and its id that of the folder its pieces are served
+  // from and of its section in the page, data-album="nebula". With
+  // « binaural » it has a second render, placed around the head:
+  // Nebula-binaural.flac, served from nebula-binaural.
+  //
+  // To add an album: a line here, a section in the page copied from the
+  // first, and its name in the list of publish.sh.
+  const ALBUMS = [
+    { id: "nebula", name: "Nebula", frames: 93940363, hues: [262, 205, 338], binaural: true },
+  ];
+  ALBUMS.forEach((album) => {
+    album.seconds = album.frames / RATE;
+    album.section = document.querySelector('[data-album="' + album.id + '"]');
+  });
   const PIECES = [
     { file: "Attic.flac", name: "Attic", seconds: 235, hues: [30, 348, 12] },
     { file: "Chapel.flac", name: "Chapel", seconds: 480, hues: [46, 262, 290] },
@@ -431,11 +440,10 @@
     };
   })();
 
-  // The album: its pieces, fetched one ahead, decoded, and each started on
+  // An album: its pieces, fetched one ahead, decoded, and each started on
   // the very sample where the one before it stops.
   const joined = (() => {
-    const count = Math.ceil(ALBUM_FRAMES / SEGMENT_FRAMES);
-    const total = ALBUM_FRAMES / RATE;
+    let count = 0, total = 0;   // of the album that is open
     let context = null, out = null, folder = null;
     let wanted = false;     // whether it is meant to be playing
     let sounding = false;   // whether pieces are started and time runs
@@ -513,7 +521,9 @@
       heard.moved();
     };
     return {
-      open(name) {
+      open(name, frames) {
+        count = Math.ceil(frames / SEGMENT_FRAMES);
+        total = frames / RATE;
         if (!context) {
           const Context = window.AudioContext || window.webkitAudioContext;
           context = new Context({ sampleRate: RATE, latencyHint: "playback" });
@@ -552,8 +562,8 @@
   })();
 
   let way = "speakers";
-  // What is chosen: -1 for the album, a piece's place otherwise; null before
-  // anything was.
+  // What is chosen: a piece's place, from 0 up; an album below that, -1 for
+  // the first and -2 for the second; null before anything was.
   let current = null;
   let player = null;
   let seeking = false;
@@ -563,7 +573,10 @@
     const whole = Math.floor(seconds);
     return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
   };
-  const chosen = () => (current === -1 ? ALBUM : PIECES[current]);
+  const album = () => (current !== null && current < 0 ? ALBUMS[-1 - current] : null);
+  const chosen = () => album() || PIECES[current];
+  // Whether what is chosen is heard in its render for headphones.
+  const around = () => !!album() && album().binaural && way === "headphones";
   // The length the player knows, or the one written above until it does.
   const length = () => (player && player.length) || (current === null ? 0 : chosen().seconds);
   // A cover is three colours, the piece's own.
@@ -593,16 +606,17 @@
     root.setProperty("--b", what.hues[1]);
     root.setProperty("--c", what.hues[2]);
     paint($("deck-cover"), what.hues);
-    title.textContent = what.name + (current === -1 && way === "headphones" ? ", for headphones" : "");
+    title.textContent = what.name + (around() ? ", for headphones" : "");
     deck.classList.add("up");
     $("back").disabled = current <= 0;
-    $("next").disabled = current === -1 || current >= PIECES.length - 1;
+    $("next").disabled = current < 0 || current >= PIECES.length - 1;
     if (player) player.close();
-    player = current === -1 ? joined : single;
-    player.open(current === -1 ? ALBUM.folders[way] : what.file);
+    player = album() ? joined : single;
+    if (album()) player.open(what.id + (around() ? "-binaural" : ""), what.frames);
+    else player.open(what.file);
     if ("mediaSession" in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: what.name, artist: "Mickaël Rémond", album: current === -1 ? "Nebula" : "Traceline Ambient",
+        title: what.name, artist: "Mickaël Rémond", album: album() ? what.name : "Traceline Ambient",
       });
     }
     if (from > 0) player.seek(from);
@@ -619,9 +633,12 @@
     document.body.classList.toggle("playing", playing);
     shape.setAttribute("d", playing ? PAUSE : PLAY);
     $("toggle").setAttribute("aria-label", playing ? "Pause" : "Play");
-    const album = current === -1 && playing;
-    $("album-go").querySelector("path").setAttribute("d", album ? PAUSE : PLAY);
-    $("album-go").querySelector("span").textContent = album ? "Pause" : (current === -1 ? "Resume" : "Listen");
+    ALBUMS.forEach((each) => {
+      const mine = each === album();
+      const go = each.section.querySelector(".go");
+      go.querySelector("path").setAttribute("d", mine && playing ? PAUSE : PLAY);
+      go.querySelector("span").textContent = mine ? (playing ? "Pause" : "Resume") : "Listen";
+    });
     PIECES.forEach((piece, at) => {
       piece.item.querySelector("path").setAttribute("d", at === current && playing ? PAUSE : PLAY);
     });
@@ -636,7 +653,9 @@
   }
 
   $("toggle").addEventListener("click", flip);
-  $("album-go").addEventListener("click", () => choose(-1));
+  ALBUMS.forEach((each, index) => {
+    each.section.querySelector(".go").addEventListener("click", () => choose(-1 - index));
+  });
   $("back").addEventListener("click", () => { if (current > 0) choose(current - 1); });
   $("next").addEventListener("click", () => { if (current >= 0 && current < PIECES.length - 1) choose(current + 1); });
   seek.addEventListener("input", () => { seeking = true; tell(); });
@@ -650,12 +669,16 @@
     button.addEventListener("click", () => {
       if (button.dataset.way === way) return;
       way = button.dataset.way;
+      // Every album has the two buttons: all of them follow.
       document.querySelectorAll(".ways button").forEach((other) => {
-        other.setAttribute("aria-pressed", other === button ? "true" : "false");
+        other.setAttribute("aria-pressed", other.dataset.way === way ? "true" : "false");
       });
-      $("album-get").href = RELEASE + (way === "headphones" ? "Nebula-binaural.flac" : "Nebula.flac");
+      ALBUMS.forEach((each) => {
+        const file = each.name + (each.binaural && way === "headphones" ? "-binaural" : "") + ".flac";
+        each.section.querySelector(".get").href = RELEASE + file;
+      });
       // The other render of the album is taken up where the first was left.
-      if (current === -1) load(player.time, !player.paused);
+      if (album() && album().binaural) load(player.time, !player.paused);
     });
   });
 

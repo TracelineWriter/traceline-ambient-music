@@ -13,11 +13,15 @@
 # another site, which is how a release serves its files. Served beside the
 # page, there is none.
 #
-# Why the album is cut: a file served this way may not pass 100 MB, and the
+# Why an album is cut: a file served this way may not pass 100 MB, and an
 # album is twice that. It is cut every two minutes, without loss and to the
 # sample, and the page joins the pieces again as it plays. docs/index.html
-# says how long a piece is and how many samples the album has: this script
-# refuses to build if the album no longer matches.
+# says how long a piece is and, on one line for each album, how many
+# samples it has and whether it has a render for headphones: this script
+# refuses to build if an album is not on the page or no longer matches.
+#
+# To add an album: its name in « albums » below, as its file is named in
+# audio/, and what the page asks for, which the top of its script says.
 #
 # The published site is one commit on the gh-pages branch, replaced each
 # time, so that the repository does not keep every version of the audio.
@@ -27,11 +31,12 @@ here=$(cd "$(dirname "$0")" && pwd)
 audio=$here/audio
 site=$here/site
 page=$here/docs/index.html
+albums="Nebula"
 pieces="Attic Chapel Cloister Lantern Mirage Shore Tide"
 
-said() { sed -n "s/.*const $1 = \([0-9]*\);.*/\1/p" "$page"; }
-frames=$(said SEGMENT_FRAMES)
-whole=$(said ALBUM_FRAMES)
+frames=$(sed -n 's/.*const SEGMENT_FRAMES = \([0-9]*\);.*/\1/p' "$page")
+# The line the page has for an album, by its id.
+line() { grep "{ id: \"$1\", " "$page" || true; }
 
 rm -rf "$site"
 mkdir -p "$site/audio"
@@ -44,13 +49,15 @@ for piece in $pieces; do
     cp "$audio/$piece.flac" "$site/audio/$piece.flac"
 done
 
-# Cuts one render of the album into pieces of $frames samples.
+# Cuts one render of an album into pieces of $frames samples: the file, the
+# folder it is served from, and the samples the page says it has.
 cut() {
     from=$audio/$1.flac
     to=$site/audio/$2
+    whole=$3
     total=$(metaflac --show-total-samples "$from")
     if [ "$total" != "$whole" ]; then
-        echo "$1.flac has $total samples and the page says $whole: set ALBUM_FRAMES in docs/index.html" >&2
+        echo "$1.flac has $total samples and the page says $whole: set « frames » on its line in docs/index.html" >&2
         exit 1
     fi
     mkdir -p "$to"
@@ -66,8 +73,19 @@ cut() {
     done
     echo "$1: $index pieces"
 }
-cut Nebula nebula
-cut Nebula-binaural nebula-binaural
+for album in $albums; do
+    id=$(printf '%s' "$album" | tr '[:upper:]' '[:lower:]')
+    said=$(line "$id")
+    if [ -z "$said" ]; then
+        echo "$album is not on the page: add a line for « $id » to ALBUMS in docs/index.html" >&2
+        exit 1
+    fi
+    whole=$(printf '%s' "$said" | sed -n 's/.*frames: \([0-9]*\).*/\1/p')
+    cut "$album" "$id" "$whole"
+    case $said in
+        *"binaural: true"*) cut "$album-binaural" "$id-binaural" "$whole" ;;
+    esac
+done
 
 du -sh "$site" | sed 's/\t.*/ in site\//'
 
