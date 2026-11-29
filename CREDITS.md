@@ -24,3 +24,7 @@ and a vibraphone taken from MuseScore_General.sf2, under the MIT licence:
 - Mono conversion (FluidR3Mono) by Michael Cowgill, Copyright (c) 2014-17
 - Temple Blocks instrument provided by Ethan Winer, Copyright (c) 2002
 - Drumline Cymbals provided by Michael Schorsch, Copyright (c) 2016
+
+*Solstice* is played on a viola, a cello, a string section, a choir, an
+english horn, a horn, a harp and tubular bells taken from the same file,
+under the same licence and with the same credits.

@@ -31,7 +31,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 audio=$here/audio
 site=$here/site
 page=$here/docs/index.html
-albums="Nebula"
+albums="Nebula Solstice"
 pieces="Attic Chapel Cloister Lantern Mirage Shore Tide"
 
 frames=$(sed -n 's/.*const SEGMENT_FRAMES = \([0-9]*\);.*/\1/p' "$page")
