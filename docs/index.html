@@ -172,19 +172,26 @@
   .keys button svg { width: 1.05rem; height: 1.05rem; }
   .keys #toggle { width: 3rem; height: 3rem; background: var(--ink); color: var(--night); }
   .keys #toggle svg { width: 1.15rem; height: 1.15rem; }
-  #seek {
-    width: 100%; min-width: 0; height: 1.6rem; margin: 0; background: none; cursor: pointer;
+  /* The two sliders: the place in the piece, and how loud it plays. */
+  #deck input {
+    min-width: 0; height: 1.6rem; margin: 0; background: none; cursor: pointer;
     -webkit-appearance: none; appearance: none; --at: 0%;
   }
-  #seek::-webkit-slider-runnable-track {
+  #deck input::-webkit-slider-runnable-track {
     height: 4px; border-radius: 4px;
     background: linear-gradient(90deg, hsl(var(--a) 90% 78%) var(--at), rgba(255, 255, 255, .18) var(--at));
   }
-  #seek::-moz-range-track { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .18); }
-  #seek::-moz-range-progress { height: 4px; border-radius: 4px; background: hsl(var(--a) 90% 78%); }
-  #seek::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); margin-top: -5px; }
-  #seek::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ink); }
+  #deck input::-moz-range-track { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .18); }
+  #deck input::-moz-range-progress { height: 4px; border-radius: 4px; background: hsl(var(--a) 90% 78%); }
+  #deck input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); margin-top: -5px; }
+  #deck input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ink); }
+  #seek { width: 100%; }
   #clock { font: .78rem var(--mono); color: var(--soft); white-space: nowrap; }
+  /* A column past the five above: where the page may not set the volume
+     there is no slider, and the deck keeps the shape it had. */
+  .loud { grid-column: 6; display: flex; align-items: center; gap: .5rem; color: var(--soft); }
+  .loud svg { width: 1.05rem; height: 1.05rem; flex: none; }
+  #volume { width: 5.5rem; }
 
   :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   .hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -198,6 +205,7 @@
     #deck > div { grid-template-columns: auto 1fr auto; row-gap: .35rem; }
     #seek { grid-column: 1 / 3; grid-row: 2; }
     #clock { grid-column: 3; grid-row: 2; }
+    .loud { grid-column: 1 / -1; grid-row: 3; justify-self: end; }
     .keys #back, .keys #next { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -384,6 +392,10 @@
     </div>
     <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the piece">
     <span id="clock">0:00 / 0:00</span>
+    <label class="loud">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path id="waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+      <input id="volume" type="range" min="0" max="100" value="70" step="5" autocomplete="off" aria-label="Volume">
+    </label>
   </div>
 </div>
 <audio id="audio" preload="none"></audio>
@@ -433,6 +445,18 @@
   const title = $("title"), said = $("said"), shape = $("toggle-shape");
   const CANNOT = "This browser could not play it: use the download";
 
+  // How loud it plays: the place of the slider, squared, since an ear does
+  // not hear half the gain as half as loud. A first visit starts below
+  // full, at the value written on the slider, and what a listener sets is
+  // kept for the next one. Some devices keep the volume to themselves, as
+  // a phone does with its buttons, and a page may not set it there: then
+  // there is no slider, and everything plays at full.
+  const volume = $("volume");
+  const KEPT = "traceline-ambient-music.volume";
+  $("audio").volume = 0.5;
+  const fixed = $("audio").volume !== 0.5;
+  const gain = () => (fixed ? 1 : (volume.value / 100) * (volume.value / 100));
+
   // What the two players below tell the page.
   const heard = {
     playing() { said.textContent = ""; show(); },
@@ -470,6 +494,7 @@
       },
       pause() { element.pause(); },
       seek(seconds) { element.currentTime = seconds; },
+      loud(to) { element.volume = to; },
       get paused() { return element.paused || element.ended; },
       get time() { return element.currentTime; },
       get length() { return Number.isFinite(element.duration) && element.duration > 0 ? element.duration : null; },
@@ -564,6 +589,7 @@
           const Context = window.AudioContext || window.webkitAudioContext;
           context = new Context({ sampleRate: RATE, latencyHint: "playback" });
           out = context.createGain();
+          out.gain.value = gain();
           out.connect(context.destination);
         }
         turn += 1; silence(); decoded.clear();
@@ -588,6 +614,8 @@
         else { turn += 1; heard.paused(); }
       },
       seek(seconds) { enter(seconds); },
+      // Glides there, so that a slider being dragged is not heard as steps.
+      loud(to) { if (out) out.gain.setTargetAtTime(to, context.currentTime, 0.02); },
       get paused() { return !wanted; },
       get time() { return sounding ? Math.min(Math.max(0, context.currentTime - origin), total) : position; },
       get length() { return total; },
@@ -699,6 +727,28 @@
     if (player) player.seek(seek.value / 1000 * length());
     seeking = false;
   });
+
+  // Sets what the slider says, on the page and in the two players.
+  function dial() {
+    volume.style.setProperty("--at", volume.value + "%");
+    $("waves").style.visibility = volume.value > 0 ? "" : "hidden";
+    single.loud(gain());
+    joined.loud(gain());
+  }
+  if (fixed) volume.parentNode.remove();
+  else {
+    // Reading what was kept may be refused, and so may keeping it: the
+    // slider then starts where it is written, on every visit.
+    try {
+      const kept = parseFloat(localStorage.getItem(KEPT));
+      if (kept >= 0 && kept <= 100) volume.value = kept;
+    } catch (error) {}
+    dial();
+    volume.addEventListener("input", dial);
+    volume.addEventListener("change", () => {
+      try { localStorage.setItem(KEPT, volume.value); } catch (error) {}
+    });
+  }
 
   const RELEASE = "https://github.com/TracelineWriter/traceline-ambient-music/releases/latest/download/";
   document.querySelectorAll(".ways button").forEach((button) => {
