@@ -25,7 +25,7 @@ To keep the files, take the latest
 | `Nebula-binaural.flac` | the same, placed around the head: for headphones only |
 | `Solstice.flac` | a mini album as one piece of music, about eighteen minutes, for loudspeakers |
 | `Solstice-binaural.flac` | the same, placed around the head: for headphones only |
-| `Attic.flac`, `Chapel.flac`, `Cloister.flac`, `Lantern.flac`, `Mirage.flac`, `Shore.flac`, `Tide.flac` | the other pieces, each on its own |
+| `Attic.flac`, `Blazing-Rides.flac`, `Chapel.flac`, `Cloister.flac`, `Lantern.flac`, `Mirage.flac`, `Shore.flac`, `Tide.flac` | the other pieces, each on its own |
 
 ## The renders change
 

@@ -28,3 +28,7 @@ and a vibraphone taken from MuseScore_General.sf2, under the MIT licence:
 *Solstice* is played on a viola, a cello, a string section, a choir, an
 english horn, a horn, a harp and tubular bells taken from the same file,
 under the same licence and with the same credits.
+
+*Blazing Rides* is played on horns, a trumpet, trombones, a tuba, timpani,
+a string section and tubular bells taken from the same file, under the
+same licence and with the same credits.
