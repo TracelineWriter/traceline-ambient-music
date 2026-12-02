@@ -41,6 +41,11 @@ holding:
   commit of the engine and the commands that rendered it;
 - `SHA256SUMS`: the checksums of the published files.
 
+`release.sh` makes a version: it renders every piece again with the engine
+as it is, says which files changed, sets the page and writes the folder of
+the version, then publishes it once its notes are written. The top of that
+script says how.
+
 `sources/` holds the small playlists that say how often a written piece is
 played through before it is left at its own end. They read the pieces from
 a clone of the engine beside this one.

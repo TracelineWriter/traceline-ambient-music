@@ -28,7 +28,7 @@
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
-audio=$here/audio
+audio=${AUDIO:-$here/audio}
 site=$here/site
 page=$here/docs/index.html
 albums="Nebula Solstice"
