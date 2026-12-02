@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nebula and Solstice · Traceline Ambient</title>
+<meta name="description" content="Nebula, an album, Solstice, a mini album, and eight pieces made with Traceline Ambient. Listen in the browser, or download the FLAC files.">
+<meta name="theme-color" content="#090a12">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root {
+    color-scheme: dark;
+    --night: #090a12;
+    --ink: #f1eee8;
+    --soft: rgba(241, 238, 232, .62);
+    --faint: rgba(241, 238, 232, .14);
+    --glass: rgba(18, 20, 32, .62);
+    /* The colours of what is playing: every piece has its own. */
+    --a: 262; --b: 205; --c: 318;
+    --display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--night); }
+  body {
+    margin: 0; color: var(--ink); font: 16px/1.5 var(--ui);
+    min-height: 100vh; overflow-x: hidden;
+  }
+
+  /* The sky: three slow clouds of colour behind everything. */
+  .sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--night); }
+  .sky i {
+    position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%;
+    filter: blur(90px); opacity: .5; transition: background 2.5s ease;
+    animation: drift 46s ease-in-out infinite alternate; animation-play-state: paused;
+  }
+  .sky i:nth-child(1) { background: hsl(var(--a) 70% 42%); left: -22vmax; top: -30vmax; }
+  .sky i:nth-child(2) { background: hsl(var(--b) 75% 36%); right: -28vmax; top: 4vmax; animation-duration: 58s; animation-direction: alternate-reverse; }
+  .sky i:nth-child(3) { background: hsl(var(--c) 60% 34%); left: 12vmax; bottom: -44vmax; animation-duration: 71s; }
+  body.playing .sky i { animation-play-state: running; }
+  .sky::after {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 0%, transparent 0%, rgba(9, 10, 18, .55) 62%, var(--night) 100%);
+  }
+  @keyframes drift {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to { transform: translate3d(9vmax, 6vmax, 0) scale(1.18); }
+  }
+  /* Grain, so that the colour is not as smooth as a screen makes it. */
+  .grain {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .11; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  main { max-width: 68rem; margin: 0 auto; padding: 2rem 1.5rem 10rem; }
+  .brand {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+    font-size: .78rem; letter-spacing: .16em; text-transform: uppercase; color: var(--soft);
+  }
+  .brand a { color: inherit; text-decoration: none; border-bottom: 1px solid var(--faint); padding-bottom: 2px; }
+  .brand a:hover { color: var(--ink); border-color: var(--ink); }
+
+  /* The album. */
+  .album {
+    display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+    gap: clamp(1.5rem, 5vw, 4rem); align-items: center; margin: clamp(2rem, 7vw, 5rem) 0 clamp(3rem, 8vw, 6rem);
+  }
+  .cover {
+    position: relative; aspect-ratio: 1; border-radius: 6px; overflow: hidden; isolation: isolate;
+    background:
+      radial-gradient(circle at 30% 28%, hsl(var(--h, 262) 90% 72% / .95) 0%, transparent 34%),
+      radial-gradient(circle at 74% 66%, hsl(var(--h3, 358) 85% 58% / .9) 0%, transparent 42%),
+      radial-gradient(circle at 58% 20%, hsl(var(--h2, 205) 90% 60% / .8) 0%, transparent 38%),
+      radial-gradient(circle at 22% 80%, hsl(var(--h3, 302) 80% 40% / .9) 0%, transparent 46%),
+      hsl(var(--h2, 242) 55% 12%);
+    box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .06) inset;
+  }
+  .cover::before {
+    content: ""; position: absolute; inset: -20%; z-index: -1; filter: blur(26px);
+    background: conic-gradient(from 210deg at 46% 54%, transparent, hsl(calc(var(--h, 262) + 150) 90% 70% / .35), transparent 38%, hsl(var(--h, 262) 90% 80% / .3), transparent 72%);
+    animation: turn 90s linear infinite; animation-play-state: paused;
+  }
+  body.playing .cover.live::before { animation-play-state: running; }
+  .cover::after {
+    content: ""; position: absolute; inset: 0; opacity: .32; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  @keyframes turn { to { transform: rotate(1turn); } }
+  .album .cover .word {
+    position: absolute; left: 7%; bottom: 6%; font: italic 400 clamp(1.4rem, 3.6vw, 2.2rem)/1 var(--display);
+    letter-spacing: .01em; text-shadow: 0 2px 18px rgba(0, 0, 0, .5);
+  }
+  .album .cover .label {
+    position: absolute; right: 7%; top: 6%; font-size: .62rem; letter-spacing: .2em; text-transform: uppercase; opacity: .8;
+  }
+  .eyebrow { font-size: .78rem; letter-spacing: .16em; text-transform: uppercase; color: var(--soft); margin: 0 0 .75rem; }
+  h1 {
+    font: italic 400 clamp(3.6rem, 11vw, 7.5rem)/.92 var(--display); margin: 0 0 1.25rem; letter-spacing: -.02em;
+    text-wrap: balance;
+  }
+  .album p.say { color: var(--soft); max-width: 34rem; margin: 0 0 1.75rem; font-size: 1.05rem; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; }
+  .go {
+    display: inline-flex; align-items: center; gap: .7rem; padding: .95rem 1.6rem .95rem 1.3rem;
+    border: 0; border-radius: 99px; background: var(--ink); color: var(--night);
+    font: 600 1rem var(--ui); cursor: pointer; transition: transform .15s ease, box-shadow .3s ease;
+    box-shadow: 0 0 0 0 hsl(var(--a) 90% 70% / 0);
+  }
+  .go:hover { transform: translateY(-1px); box-shadow: 0 10px 40px -8px hsl(var(--a) 90% 70% / .7); }
+  .go svg { width: 1.1rem; height: 1.1rem; }
+  .ways { display: inline-flex; padding: 3px; border-radius: 99px; background: rgba(255, 255, 255, .07); border: 1px solid var(--faint); }
+  .ways button {
+    border: 0; background: none; color: var(--soft); font: 500 .85rem var(--ui);
+    padding: .5rem .95rem; border-radius: 99px; cursor: pointer; display: inline-flex; gap: .45rem; align-items: center;
+  }
+  .ways button[aria-pressed="true"] { background: rgba(255, 255, 255, .16); color: var(--ink); }
+  .ways svg { width: .95rem; height: .95rem; }
+  .meta { margin-top: 1.5rem; font: .8rem var(--mono); color: var(--soft); display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; }
+  .meta a { color: inherit; }
+
+  /* The pieces. */
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+  h2 { font: italic 400 2rem/1 var(--display); margin: 0; }
+  .head span { font-size: .78rem; letter-spacing: .16em; text-transform: uppercase; color: var(--soft); }
+  .pieces { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 1.75rem 1.25rem; }
+  .piece { position: relative; }
+  .piece button.card {
+    display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; font: inherit;
+  }
+  .piece .cover { transition: transform .35s cubic-bezier(.2, .7, .2, 1), box-shadow .35s ease; }
+  .piece button.card:hover .cover, .piece button.card:focus-visible .cover, .piece[aria-current="true"] .cover {
+    transform: translateY(-4px); box-shadow: 0 30px 60px -22px hsl(var(--h) 80% 50% / .75), 0 0 0 1px rgba(255, 255, 255, .1) inset;
+  }
+  .disc {
+    position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity .25s ease;
+    background: radial-gradient(circle, rgba(9, 10, 18, .5), transparent 60%);
+  }
+  .disc span { width: 3.4rem; height: 3.4rem; border-radius: 50%; background: var(--ink); color: var(--night); display: grid; place-items: center; }
+  .disc svg { width: 1.2rem; height: 1.2rem; }
+  .piece button.card:hover .disc, .piece button.card:focus-visible .disc, .piece[aria-current="true"] .disc { opacity: 1; }
+  .piece .name { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; margin-top: .85rem; }
+  .piece .name b { font: italic 400 1.45rem/1.1 var(--display); }
+  .piece .name time { font: .78rem var(--mono); color: var(--soft); }
+  .piece .about { display: block; color: var(--soft); font-size: .88rem; margin-top: .2rem; padding-bottom: 1.9rem; }
+  .piece .links { position: absolute; right: 0; bottom: 0; display: flex; gap: .35rem; }
+  .piece .links a {
+    font: .68rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--soft);
+    text-decoration: none; border: 1px solid var(--faint); border-radius: 4px; padding: .15rem .4rem;
+  }
+  .piece .links a:hover, .meta a:hover { color: var(--ink); border-color: var(--ink); }
+
+  footer { margin-top: 5rem; padding-top: 1.5rem; border-top: 1px solid var(--faint); color: var(--soft); font-size: .88rem; max-width: 44rem; }
+  footer a { color: var(--ink); }
+  footer code { font: .85em var(--mono); }
+
+  /* What is playing. */
+  #deck {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: .85rem 1.5rem calc(.85rem + env(safe-area-inset-bottom));
+    background: var(--glass); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
+    border-top: 1px solid var(--faint); transform: translateY(105%); transition: transform .5s cubic-bezier(.2, .7, .2, 1);
+  }
+  #deck.up { transform: none; }
+  #deck > div { max-width: 68rem; margin: 0 auto; display: grid; grid-template-columns: auto minmax(8rem, 15rem) auto 1fr auto; gap: 1rem; align-items: center; }
+  #deck .cover { width: 3rem; border-radius: 4px; box-shadow: none; }
+  #title { font: italic 400 1.25rem/1.1 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #said { font-size: .76rem; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.1em; }
+  .keys { display: flex; align-items: center; gap: .35rem; }
+  .keys button { border: 0; background: none; color: var(--ink); cursor: pointer; border-radius: 50%; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; }
+  .keys button:disabled { opacity: .3; cursor: default; }
+  .keys button svg { width: 1.05rem; height: 1.05rem; }
+  .keys #toggle { width: 3rem; height: 3rem; background: var(--ink); color: var(--night); }
+  .keys #toggle svg { width: 1.15rem; height: 1.15rem; }
+  /* The two sliders: the place in the piece, and how loud it plays. */
+  #deck input {
+    min-width: 0; height: 1.6rem; margin: 0; background: none; cursor: pointer;
+    -webkit-appearance: none; appearance: none; --at: 0%;
+  }
+  #deck input::-webkit-slider-runnable-track {
+    height: 4px; border-radius: 4px;
+    background: linear-gradient(90deg, hsl(var(--a) 90% 78%) var(--at), rgba(255, 255, 255, .18) var(--at));
+  }
+  #deck input::-moz-range-track { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .18); }
+  #deck input::-moz-range-progress { height: 4px; border-radius: 4px; background: hsl(var(--a) 90% 78%); }
+  #deck input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); margin-top: -5px; }
+  #deck input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ink); }
+  #seek { width: 100%; }
+  #clock { font: .78rem var(--mono); color: var(--soft); white-space: nowrap; }
+  /* A column past the five above: where the page may not set the volume
+     there is no slider, and the deck keeps the shape it had. */
+  .loud { grid-column: 6; display: flex; align-items: center; gap: .5rem; color: var(--soft); }
+  .loud svg { width: 1.05rem; height: 1.05rem; flex: none; }
+  #volume { width: 5.5rem; }
+
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  @media (max-width: 46rem) {
+    main { padding: 1.25rem 1.1rem 12rem; }
+    .album { grid-template-columns: 1fr; }
+    .album .cover { max-width: 20rem; }
+    .pieces { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem .9rem; }
+    #deck { padding-left: 1.1rem; padding-right: 1.1rem; }
+    #deck > div { grid-template-columns: auto 1fr auto; row-gap: .35rem; }
+    #seek { grid-column: 1 / 3; grid-row: 2; }
+    #clock { grid-column: 3; grid-row: 2; }
+    .loud { grid-column: 1 / -1; grid-row: 3; justify-self: end; }
+    .keys #back, .keys #next { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sky i, .cover::before { animation: none; }
+    * { transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="grain" aria-hidden="true"></div>
+
+<main>
+  <div class="brand">
+    <span>Traceline Ambient</span>
+    <a href="https://github.com/TracelineWriter/traceline-ambient">Music written as text</a>
+  </div>
+
+  <section class="album" data-album="nebula" aria-labelledby="nebula-title">
+    <div class="cover live" style="--h: 262; --h2: 205; --h3: 338" aria-hidden="true">
+      <span class="label">An album</span>
+      <span class="word">Nebula</span>
+    </div>
+    <div>
+      <p class="eyebrow">Album · 32 minutes · one piece of music</p>
+      <h1 id="nebula-title">Nebula</h1>
+      <p class="say">Eight parts that follow one another without a seam: a first theme,
+      its answer, a clearing, a dance, a horizon, and the way back. Not recorded:
+      rendered by an engine from a few pages of plain text.</p>
+      <div class="actions">
+        <button class="go" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg>
+          <span>Listen</span>
+        </button>
+        <div class="ways" role="group" aria-label="Where you are listening">
+          <button type="button" data-way="speakers" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+            Loudspeakers
+          </button>
+          <button type="button" data-way="headphones" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4.5 14v-2a7.5 7.5 0 0 1 15 0v2M4.5 14h2.5v5H5.5a1 1 0 0 1-1-1zM19.5 14H17v5h1.5a1 1 0 0 0 1-1z"/></svg>
+            Headphones
+          </button>
+        </div>
+      </div>
+      <p class="meta">
+        <span>FLAC · 48 kHz · 16 bits</span>
+        <a class="get" href="https://github.com/TracelineWriter/traceline-ambient-music/releases/latest/download/Nebula.flac">Download</a>
+        <a href="https://github.com/TracelineWriter/traceline-ambient/blob/3877b424150be994514dd24f2f48aca4343572f1/crates/ambient/playlists/nebula.txt">Read it as text</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="album" data-album="solstice" aria-labelledby="solstice-title">
+    <div class="cover live" style="--h: 38; --h2: 268; --h3: 350" aria-hidden="true">
+      <span class="label">A mini album</span>
+      <span class="word">Solstice</span>
+    </div>
+    <div>
+      <p class="eyebrow">Mini album · 18 minutes · one piece of music</p>
+      <h1 id="solstice-title">Solstice</h1>
+      <p class="say">Three parts that follow one another without a seam: a widow's theme
+      on a viola, from the shadow to the sun; a lion's on a horn, the other way round;
+      and a finale where the two meet, with choirs, and end on the one note they share.</p>
+      <div class="actions">
+        <button class="go" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg>
+          <span>Listen</span>
+        </button>
+        <div class="ways" role="group" aria-label="Where you are listening">
+          <button type="button" data-way="speakers" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+            Loudspeakers
+          </button>
+          <button type="button" data-way="headphones" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4.5 14v-2a7.5 7.5 0 0 1 15 0v2M4.5 14h2.5v5H5.5a1 1 0 0 1-1-1zM19.5 14H17v5h1.5a1 1 0 0 0 1-1z"/></svg>
+            Headphones
+          </button>
+        </div>
+      </div>
+      <p class="meta">
+        <span>FLAC · 48 kHz · 16 bits</span>
+        <a class="get" href="https://github.com/TracelineWriter/traceline-ambient-music/releases/latest/download/Solstice.flac">Download</a>
+        <a href="https://github.com/TracelineWriter/traceline-ambient/blob/3877b424150be994514dd24f2f48aca4343572f1/crates/ambient/playlists/solstice.txt">Read it as text</a>
+      </p>
+    </div>
+  </section>
+
+  <section aria-labelledby="pieces-title">
+    <div class="head">
+      <h2 id="pieces-title">Eight pieces</h2>
+    </div>
+    <ol class="pieces" id="pieces">
+      <li class="piece" aria-current="false">
+        <button class="card" type="button" aria-label="Play Attic, 3:55">
+          <div class="cover" style="--h: 30; --h2: 348; --h3: 12"><div class="disc"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg></span></div></div>
+          <span class="name"><b>Attic</b><time>3:55</time></span>
+          <span class="about">An electric piano alone, then a bass and drums join in. Slow and warm</span>
+        </button>
+        <span class="links"><a href="https://github.com/TracelineWriter/traceline-ambient/blob/3877b424150be994514dd24f2f48aca4343572f1/crates/ambient/pieces/attic.txt" aria-label="Read Attic as it is written">Text</a><a href="https://github.com/TracelineWriter/traceline-ambient-music/releases/latest/download/Attic.flac" aria-label="Download Attic as FLAC">FLAC</a></span>
+      </li>
+      <li class="piece" aria-current="false">
+        <button class="card" type="button" aria-label="Play Blazing Rides, 6:23">
+          <div class="cover" style="--h: 44; --h2: 8; --h3: 24"><div class="disc"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg></span></div></div>
+          <span class="name"><b>Blazing Rides</b><time>6:23</time></span>
+          <span class="about">A march, a gallop, a chorale and a climb, for brass, strings and timpani</span>
+        </button>
+        <span class="links"><a href="https://github.com/TracelineWriter/traceline-ambient/blob/3877b424150be994514dd24f2f48aca4343572f1/crates/ambient/playlists/blazing-rides.txt" aria-label="Read Blazing Rides as it is written">Text</a><a href="https://github.com/TracelineWriter/traceline-ambient-music/releases/latest/download/Blazing-Rides.flac" aria-label="Download Blazing Rides as FLAC">FLAC</a></span>
+      </li>
+      <li class="piece" aria-current="false">
+        <button class="card" type="button" aria-label="Play Chapel, 8:00">
+          <div class="cover" style="--h: 46; --h2: 262; --h3: 290"><div class="disc"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg></span></div></div>
+          <span class="name"><b>Chapel</b><time>8:00</time></span>
+          <span class="about">Cellos, a choir, a flute and a harp, taking their time in a big room</span>
+        </button>
+        <span class="links"><a href="https://github.com/TracelineWriter/traceline-ambient/blob/3877b424150be994514dd24f2f48aca4343572f1/crates/ambient/pieces/chapel.txt" aria-label="Read Chapel as it is written">Text</a><a href="https://github.com/TracelineWriter/traceline-ambient-music/releases/latest/download/Chapel.flac" aria-label="Download Chapel as FLAC">FLAC</a></span>
+      </li>
+      <li class="piece" aria-current="false">
+        <button class="card" type="button" aria-label="Play Cloister, 8:00">
+          <div class="cover" style="--h: 150; --h2: 190; --h3: 96"><div class="disc"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg></span></div></div>
+          <span class="name"><b>Cloister</b><time>8:00</time></span>
+          <span class="about">Long string notes, a flute over them, a glint of glass now and then</span>
+        </button>
+        <span class="links"><a href="https://github.com/TracelineWriter/traceline-ambient/blob/3877b424150be994514dd24f2f48aca4343572f1/crates/ambient/pieces/cloister.txt" aria-label="Read Cloister as it is written">Text</a><a href="https://github.com/TracelineWriter/traceline-ambient-music/releases/latest/download/Cloister.flac" aria-label="Download Cloister as FLAC">FLAC</a></span>
+      </li>
+      <li class="piece" aria-current="false">
+        <button class="card" type="button" aria-label="Play Lantern, 2:18">
+          <div class="cover" style="--h: 48; --h2: 228; --h3: 250"><div class="disc"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg></span></div></div>
+          <span class="name"><b>Lantern</b><time>2:18</time></span>
+          <span class="about">A dark synth arpeggio that never stops moving</span>
+        </button>
+        <span class="links"><a href="https://github.com/TracelineWriter/traceline-ambient/blob/3877b424150be994514dd24f2f48aca4343572f1/crates/ambient/pieces/lantern.txt" aria-label="Read Lantern as it is written">Text</a><a href="https://github.com/TracelineWriter/traceline-ambient-music/releases/latest/download/Lantern.flac" aria-label="Download Lantern as FLAC">FLAC</a></span>
+      </li>
+      <li class="piece" aria-current="false">
+        <button class="card" type="button" aria-label="Play Mirage, 8:23">
+          <div class="cover" style="--h: 8; --h2: 322; --h3: 300"><div class="disc"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg></span></div></div>
+          <span class="name"><b>Mirage</b><time>8:23</time></span>
+          <span class="about">A reed flute over a hand drum, somewhere warm and far away</span>
+        </button>
+        <span class="links"><a href="https://github.com/TracelineWriter/traceline-ambient/blob/3877b424150be994514dd24f2f48aca4343572f1/crates/ambient/pieces/mirage.txt" aria-label="Read Mirage as it is written">Text</a><a href="https://github.com/TracelineWriter/traceline-ambient-music/releases/latest/download/Mirage.flac" aria-label="Download Mirage as FLAC">FLAC</a></span>
+      </li>
+      <li class="piece" aria-current="false">
+        <button class="card" type="button" aria-label="Play Shore, 8:54">
+          <div class="cover" style="--h: 188; --h2: 214; --h3: 160"><div class="disc"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg></span></div></div>
+          <span class="name"><b>Shore</b><time>8:54</time></span>
+          <span class="about">Drifting loops, then a soft beat and a bass come in, and leave again</span>
+        </button>
+        <span class="links"><a href="https://github.com/TracelineWriter/traceline-ambient/blob/3877b424150be994514dd24f2f48aca4343572f1/crates/ambient/pieces/shore.txt" aria-label="Read Shore as it is written">Text</a><a href="https://github.com/TracelineWriter/traceline-ambient-music/releases/latest/download/Shore.flac" aria-label="Download Shore as FLAC">FLAC</a></span>
+      </li>
+      <li class="piece" aria-current="false">
+        <button class="card" type="button" aria-label="Play Tide, 3:09">
+          <div class="cover" style="--h: 222; --h2: 262; --h3: 196"><div class="disc"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg></span></div></div>
+          <span class="name"><b>Tide</b><time>3:09</time></span>
+          <span class="about">A synth arpeggio that rises and ebbs, never quite the same twice</span>
+        </button>
+        <span class="links"><a href="https://github.com/TracelineWriter/traceline-ambient/blob/3877b424150be994514dd24f2f48aca4343572f1/crates/ambient/pieces/tide.txt" aria-label="Read Tide as it is written">Text</a><a href="https://github.com/TracelineWriter/traceline-ambient-music/releases/latest/download/Tide.flac" aria-label="Download Tide as FLAC">FLAC</a></span>
+      </li>
+    </ol>
+  </section>
+
+  <footer>
+    <p>Music by Mickaël Rémond, free to share and build on with credit, under
+    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+    Some pieces are rendered with instrument samples made by others:
+    <a href="https://github.com/TracelineWriter/traceline-ambient-music/blob/main/CREDITS.md">credits</a>.</p>
+    <p>Rendered on 2 December 2026 by
+    <a href="https://github.com/TracelineWriter/traceline-ambient">Traceline Ambient</a> 0.1.0, at commit
+    <a href="https://github.com/TracelineWriter/traceline-ambient/tree/3877b424150be994514dd24f2f48aca4343572f1"><code>3877b42</code></a>.
+    Every piece here is a text file, linked beside it: the same text and the same engine give the same sound.
+    The files to keep, with how each was made, are in the
+    <a href="https://github.com/TracelineWriter/traceline-ambient-music/releases/latest">latest release</a>.</p>
+  </footer>
+</main>
+
+<div id="deck" aria-label="Player">
+  <div>
+    <div class="cover" id="deck-cover" aria-hidden="true"></div>
+    <div style="min-width: 0">
+      <div id="title">Nothing playing</div>
+      <div id="said" role="status"></div>
+    </div>
+    <div class="keys">
+      <button id="back" type="button" aria-label="Previous piece">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 5h2.2v14H6zM20 5.5v13L9.5 12z"/></svg>
+      </button>
+      <button id="toggle" type="button" aria-label="Play">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path id="toggle-shape" fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg>
+      </button>
+      <button id="next" type="button" aria-label="Next piece">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.8 5H18v14h-2.2zM4 5.5v13L14.5 12z"/></svg>
+      </button>
+    </div>
+    <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the piece">
+    <span id="clock">0:00 / 0:00</span>
+    <label class="loud">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path id="waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+      <input id="volume" type="range" min="0" max="100" value="70" step="5" autocomplete="off" aria-label="Volume">
+    </label>
+  </div>
+</div>
+<audio id="audio" preload="none"></audio>
+
+<script>
+  // The audio is served beside the page (see publish.sh for why); the
+  // downloads are the files of the latest release.
+  const AUDIO = "audio/";
+  const PLAY = "M7 4.5v15l13-7.5z";
+  const PAUSE = "M6.5 5h4v14h-4zM13.5 5h4v14h-4z";
+
+  // An album is too heavy to be served as one file. It is cut into pieces
+  // of this many samples, the last one shorter, and joined again here.
+  const RATE = 48000;
+  const SEGMENT_FRAMES = 5760000;
+  const SEGMENT = SEGMENT_FRAMES / RATE;
+
+  // The albums, one to a line: publish.sh reads these lines. An album is
+  // one piece of music, « frames » samples long. Its name is that of its
+  // file, Nebula.flac, and its id that of the folder its pieces are served
+  // from and of its section in the page, data-album="nebula". With
+  // « binaural » it has a second render, placed around the head:
+  // Nebula-binaural.flac, served from nebula-binaural.
+  //
+  // To add an album: a line here, a section in the page copied from the
+  // first, and its name in the list of publish.sh.
+  const ALBUMS = [
+    { id: "nebula", name: "Nebula", frames: 93940363, hues: [262, 205, 338], binaural: true },
+    { id: "solstice", name: "Solstice", frames: 52317818, hues: [38, 268, 350], binaural: true },
+  ];
+  ALBUMS.forEach((album) => {
+    album.seconds = album.frames / RATE;
+    album.section = document.querySelector('[data-album="' + album.id + '"]');
+  });
+  const PIECES = [
+    { file: "Attic.flac", name: "Attic", seconds: 235, hues: [30, 348, 12] },
+    { file: "Blazing-Rides.flac", name: "Blazing Rides", seconds: 383, hues: [44, 8, 24] },
+    { file: "Chapel.flac", name: "Chapel", seconds: 480, hues: [46, 262, 290] },
+    { file: "Cloister.flac", name: "Cloister", seconds: 480, hues: [150, 190, 96] },
+    { file: "Lantern.flac", name: "Lantern", seconds: 138, hues: [48, 228, 250] },
+    { file: "Mirage.flac", name: "Mirage", seconds: 503, hues: [8, 322, 300] },
+    { file: "Shore.flac", name: "Shore", seconds: 534, hues: [188, 214, 160] },
+    { file: "Tide.flac", name: "Tide", seconds: 189, hues: [222, 262, 196] },
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const deck = $("deck"), seek = $("seek"), clock = $("clock");
+  const title = $("title"), said = $("said"), shape = $("toggle-shape");
+  const CANNOT = "This browser could not play it: use the download";
+
+  // How loud it plays: the place of the slider, squared, since an ear does
+  // not hear half the gain as half as loud. A first visit starts below
+  // full, at the value written on the slider, and what a listener sets is
+  // kept for the next one. Some devices keep the volume to themselves, as
+  // a phone does with its buttons, and a page may not set it there: then
+  // there is no slider, and everything plays at full.
+  const volume = $("volume");
+  const KEPT = "traceline-ambient-music.volume";
+  $("audio").volume = 0.5;
+  const fixed = $("audio").volume !== 0.5;
+  const gain = () => (fixed ? 1 : (volume.value / 100) * (volume.value / 100));
+
+  // What the two players below tell the page.
+  const heard = {
+    playing() { said.textContent = ""; show(); },
+    paused() { show(); },
+    waiting() { said.textContent = "Loading…"; },
+    moved() { tell(); },
+    failed() { said.textContent = CANNOT; show(); },
+    ended() {
+      show(); tell();
+      if (current >= 0 && current < PIECES.length - 1) choose(current + 1);
+    },
+  };
+
+  // A piece: one file, played by the browser's own player.
+  const single = (() => {
+    const element = $("audio");
+    const mine = () => player === single;
+    element.addEventListener("playing", () => mine() && heard.playing());
+    element.addEventListener("pause", () => mine() && heard.paused());
+    element.addEventListener("waiting", () => mine() && heard.waiting());
+    element.addEventListener("timeupdate", () => mine() && heard.moved());
+    element.addEventListener("loadedmetadata", () => mine() && heard.moved());
+    element.addEventListener("error", () => mine() && element.getAttribute("src") && heard.failed());
+    element.addEventListener("ended", () => mine() && heard.ended());
+    return {
+      open(file) { element.src = AUDIO + file; },
+      close() { element.pause(); element.removeAttribute("src"); element.load(); },
+      play() {
+        heard.waiting();
+        element.play().catch((error) => {
+          if (!error || error.name === "AbortError") return;
+          if (error.name === "NotAllowedError") { said.textContent = "Press play to start"; show(); }
+          else heard.failed();
+        });
+      },
+      pause() { element.pause(); },
+      seek(seconds) { element.currentTime = seconds; },
+      loud(to) { element.volume = to; },
+      get paused() { return element.paused || element.ended; },
+      get time() { return element.currentTime; },
+      get length() { return Number.isFinite(element.duration) && element.duration > 0 ? element.duration : null; },
+    };
+  })();
+
+  // An album: its pieces, fetched one ahead, decoded, and each started on
+  // the very sample where the one before it stops.
+  const joined = (() => {
+    let count = 0, total = 0;   // of the album that is open
+    let context = null, out = null, folder = null;
+    let wanted = false;     // whether it is meant to be playing
+    let sounding = false;   // whether pieces are started and time runs
+    let position = 0;       // where it is, while time does not run
+    let origin = 0;         // the context's time at which the album's start falls
+    let turn = 0;           // counts the starts, so that a late answer is dropped
+    let clockwork = null;
+    const decoded = new Map();
+    const started = new Map();
+
+    const frame = (seconds) => Math.round(seconds * RATE) / RATE;
+    const piece = (index) => {
+      if (!decoded.has(index)) {
+        const name = AUDIO + folder + "/" + String(index).padStart(3, "0") + ".flac";
+        const ready = fetch(name)
+          .then((answer) => { if (!answer.ok) throw new Error(name); return answer.arrayBuffer(); })
+          .then((bytes) => new Promise((done, failed) => context.decodeAudioData(bytes, done, failed)));
+        ready.catch(() => decoded.delete(index));
+        decoded.set(index, ready);
+      }
+      return decoded.get(index);
+    };
+    const silence = () => {
+      started.forEach((node) => { node.onended = null; try { node.stop(); } catch (error) {} node.disconnect(); });
+      started.clear();
+      sounding = false;
+    };
+    // Starts a piece where it belongs: on its first sample if that is to
+    // come, part of the way in if the album is entered inside it.
+    const launch = (index, buffer) => {
+      if (started.has(index)) return;
+      const node = context.createBufferSource();
+      node.buffer = buffer;
+      node.connect(out);
+      const at = origin + index * SEGMENT;
+      const now = context.currentTime;
+      if (at >= now) node.start(at); else node.start(now, now - at);
+      node.onended = () => { node.disconnect(); if (started.get(index) === node) started.delete(index); };
+      started.set(index, node);
+    };
+    const ahead = (index, mine) => {
+      if (index >= count) return;
+      piece(index).then((buffer) => { if (mine === turn && sounding) launch(index, buffer); }).catch(() => {});
+    };
+    // Enters the album at a place: waits for the piece that holds it.
+    const enter = (seconds) => {
+      const mine = ++turn;
+      silence();
+      position = Math.min(Math.max(0, frame(seconds)), total);
+      if (position >= total) { wanted = false; heard.ended(); return; }
+      const index = Math.floor(position / SEGMENT);
+      [...decoded.keys()].forEach((key) => { if (key !== index && key !== index + 1) decoded.delete(key); });
+      heard.waiting();
+      piece(index).then((buffer) => {
+        if (mine !== turn) return;
+        // A moment ahead, on a sample of the context's clock.
+        const start = Math.ceil((context.currentTime + 0.06) * context.sampleRate) / context.sampleRate;
+        origin = start - position;
+        sounding = true;
+        launch(index, buffer);
+        ahead(index + 1, mine);
+        if (wanted) context.resume().then(() => mine === turn && heard.playing());
+        else heard.paused();
+      }).catch(() => { if (mine === turn) { wanted = false; heard.failed(); } });
+    };
+    const watch = () => {
+      if (!sounding || !wanted) return;
+      const at = context.currentTime - origin;
+      if (at >= total) { silence(); position = total; wanted = false; context.suspend(); heard.ended(); return; }
+      const index = Math.floor(at / SEGMENT);
+      // The piece that should be sounding is not there: it came too late.
+      if (!started.has(index) && at - index * SEGMENT > 0.25) { enter(at); return; }
+      if (!started.has(index + 1)) ahead(index + 1, turn);
+      [...decoded.keys()].forEach((key) => { if (key < index || key > index + 1) decoded.delete(key); });
+      heard.moved();
+    };
+    return {
+      open(name, frames) {
+        count = Math.ceil(frames / SEGMENT_FRAMES);
+        total = frames / RATE;
+        if (!context) {
+          const Context = window.AudioContext || window.webkitAudioContext;
+          context = new Context({ sampleRate: RATE, latencyHint: "playback" });
+          out = context.createGain();
+          out.gain.value = gain();
+          out.connect(context.destination);
+        }
+        turn += 1; silence(); decoded.clear();
+        folder = name; position = 0; wanted = false;
+        context.suspend();
+        clearInterval(clockwork);
+        clockwork = setInterval(watch, 200);
+      },
+      close() {
+        turn += 1; wanted = false;
+        clearInterval(clockwork);
+        if (context) { silence(); decoded.clear(); context.suspend(); }
+      },
+      play() {
+        wanted = true;
+        if (sounding) context.resume().then(heard.playing);
+        else enter(position >= total ? 0 : position);
+      },
+      pause() {
+        wanted = false;
+        if (sounding) { position = this.time; context.suspend().then(heard.paused); }
+        else { turn += 1; heard.paused(); }
+      },
+      seek(seconds) { enter(seconds); },
+      // Glides there, so that a slider being dragged is not heard as steps.
+      loud(to) { if (out) out.gain.setTargetAtTime(to, context.currentTime, 0.02); },
+      get paused() { return !wanted; },
+      get time() { return sounding ? Math.min(Math.max(0, context.currentTime - origin), total) : position; },
+      get length() { return total; },
+      // For the tests: where the sound leaves, and the clock it runs on.
+      get out() { return out; },
+      get context() { return context; },
+    };
+  })();
+
+  let way = "speakers";
+  // What is chosen: a piece's place, from 0 up; an album below that, -1 for
+  // the first and -2 for the second; null before anything was.
+  let current = null;
+  let player = null;
+  let seeking = false;
+
+  const time = (seconds) => {
+    if (!Number.isFinite(seconds)) return "0:00";
+    const whole = Math.floor(seconds);
+    return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
+  };
+  const album = () => (current !== null && current < 0 ? ALBUMS[-1 - current] : null);
+  const chosen = () => album() || PIECES[current];
+  // Whether what is chosen is heard in its render for headphones.
+  const around = () => !!album() && album().binaural && way === "headphones";
+  // The length the player knows, or the one written above until it does.
+  const length = () => (player && player.length) || (current === null ? 0 : chosen().seconds);
+  // A cover is three colours, the piece's own.
+  const paint = (cover, hues) => {
+    cover.style.setProperty("--h", hues[0]);
+    cover.style.setProperty("--h2", hues[1]);
+    cover.style.setProperty("--h3", hues[2]);
+  };
+
+  // The pieces are written in the page, in the order of the list above.
+  PIECES.forEach((piece, index) => {
+    piece.item = $("pieces").children[index];
+    piece.item.querySelector("button").addEventListener("click", () => choose(index));
+  });
+
+  function choose(index) {
+    if (index === current) { flip(); return; }
+    current = index;
+    load(0, true);
+  }
+  // Sets what is chosen on the page and opens it at a place.
+  function load(from, playing) {
+    const what = chosen();
+    PIECES.forEach((piece, at) => piece.item.setAttribute("aria-current", at === current ? "true" : "false"));
+    const root = document.documentElement.style;
+    root.setProperty("--a", what.hues[0]);
+    root.setProperty("--b", what.hues[1]);
+    root.setProperty("--c", what.hues[2]);
+    paint($("deck-cover"), what.hues);
+    title.textContent = what.name + (around() ? ", for headphones" : "");
+    deck.classList.add("up");
+    $("back").disabled = current <= 0;
+    $("next").disabled = current < 0 || current >= PIECES.length - 1;
+    if (player) player.close();
+    player = album() ? joined : single;
+    if (album()) player.open(what.id + (around() ? "-binaural" : ""), what.frames);
+    else player.open(what.file);
+    if ("mediaSession" in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: what.name, artist: "Mickaël Rémond", album: album() ? what.name : "Traceline Ambient",
+      });
+    }
+    if (from > 0) player.seek(from);
+    if (playing) player.play();
+    show(); tell();
+  }
+  function flip() {
+    if (current === null) { choose(-1); return; }
+    if (player.paused) player.play(); else player.pause();
+  }
+
+  function show() {
+    const playing = !!player && !player.paused;
+    document.body.classList.toggle("playing", playing);
+    shape.setAttribute("d", playing ? PAUSE : PLAY);
+    $("toggle").setAttribute("aria-label", playing ? "Pause" : "Play");
+    ALBUMS.forEach((each) => {
+      const mine = each === album();
+      const go = each.section.querySelector(".go");
+      go.querySelector("path").setAttribute("d", mine && playing ? PAUSE : PLAY);
+      go.querySelector("span").textContent = mine ? (playing ? "Pause" : "Resume") : "Listen";
+    });
+    PIECES.forEach((piece, at) => {
+      piece.item.querySelector("path").setAttribute("d", at === current && playing ? PAUSE : PLAY);
+    });
+  }
+  function tell() {
+    const total = length();
+    const now = player ? player.time : 0;
+    const at = seeking ? seek.value / 1000 * total : now;
+    clock.textContent = time(at) + " / " + time(total);
+    if (!seeking && total > 0) seek.value = Math.round(1000 * now / total);
+    seek.style.setProperty("--at", (seek.value / 10) + "%");
+  }
+
+  $("toggle").addEventListener("click", flip);
+  ALBUMS.forEach((each, index) => {
+    each.section.querySelector(".go").addEventListener("click", () => choose(-1 - index));
+  });
+  $("back").addEventListener("click", () => { if (current > 0) choose(current - 1); });
+  $("next").addEventListener("click", () => { if (current >= 0 && current < PIECES.length - 1) choose(current + 1); });
+  seek.addEventListener("input", () => { seeking = true; tell(); });
+  seek.addEventListener("change", () => {
+    if (player) player.seek(seek.value / 1000 * length());
+    seeking = false;
+  });
+
+  // Sets what the slider says, on the page and in the two players.
+  function dial() {
+    volume.style.setProperty("--at", volume.value + "%");
+    $("waves").style.visibility = volume.value > 0 ? "" : "hidden";
+    single.loud(gain());
+    joined.loud(gain());
+  }
+  if (fixed) volume.parentNode.remove();
+  else {
+    // Reading what was kept may be refused, and so may keeping it: the
+    // slider then starts where it is written, on every visit.
+    try {
+      const kept = parseFloat(localStorage.getItem(KEPT));
+      if (kept >= 0 && kept <= 100) volume.value = kept;
+    } catch (error) {}
+    dial();
+    volume.addEventListener("input", dial);
+    volume.addEventListener("change", () => {
+      try { localStorage.setItem(KEPT, volume.value); } catch (error) {}
+    });
+  }
+
+  const RELEASE = "https://github.com/TracelineWriter/traceline-ambient-music/releases/latest/download/";
+  document.querySelectorAll(".ways button").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (button.dataset.way === way) return;
+      way = button.dataset.way;
+      // Every album has the two buttons: all of them follow.
+      document.querySelectorAll(".ways button").forEach((other) => {
+        other.setAttribute("aria-pressed", other.dataset.way === way ? "true" : "false");
+      });
+      ALBUMS.forEach((each) => {
+        const file = each.name + (each.binaural && way === "headphones" ? "-binaural" : "") + ".flac";
+        each.section.querySelector(".get").href = RELEASE + file;
+      });
+      // The other render of the album is taken up where the first was left.
+      if (album() && album().binaural) load(player.time, !player.paused);
+    });
+  });
+
+  // Space plays and pauses, unless a control of its own has the keys.
+  document.addEventListener("keydown", (event) => {
+    if (event.code !== "Space" || event.target.closest("button, a, input")) return;
+    event.preventDefault();
+    flip();
+  });
+  if ("mediaSession" in navigator) {
+    navigator.mediaSession.setActionHandler("play", () => player && player.play());
+    navigator.mediaSession.setActionHandler("pause", () => player && player.pause());
+    navigator.mediaSession.setActionHandler("previoustrack", () => $("back").click());
+    navigator.mediaSession.setActionHandler("nexttrack", () => $("next").click());
+  }
+</script>
+</body>
+</html>
